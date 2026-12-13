@@ -1,0 +1,42 @@
+name: Air Quality Lakehouse CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install nbformat
+
+      - name: Check Python syntax
+        run: |
+          python -m compileall -q notebooks
+
+      - name: Validate notebooks
+        run: |
+          python -c "
+          import nbformat
+          import pathlib
+
+          files = list(pathlib.Path('notebooks').glob('*.ipynb'))
+
+          for file in files:
+              nbformat.read(file, as_version=4)
+
+          print(f'Validated {len(files)} notebooks')
+          "
