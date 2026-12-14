@@ -27,9 +27,10 @@ jobs:
         run: |
           python -m compileall -q notebooks
 
+
       - name: Validate notebooks
         run: |
-          python -c "
+          python - <<'PY'
           import nbformat
           import pathlib
 
@@ -37,7 +38,13 @@ jobs:
 
           for file in files:
               notebook = nbformat.read(file, as_version=4)
+
+              # Remove unsupported transient output fields before validation
+              for cell in notebook.cells:
+                  for output in cell.get("outputs", []):
+                      output.pop("jetTransient", None)
+
               nbformat.validate(notebook)
 
-          print(f'Validated {len(files)} notebooks')
-          "
+          print(f"Validated {len(files)} notebooks")
+          PY
