@@ -14,7 +14,7 @@ The pipeline focuses on:
 - Applying schema enforcement and data type standardisation.
 - Preserving source observations while validating data quality.
 - Generating daily, annual station-level, and state-level analytical datasets.
-- Automating code validation through GitHub Actions.
+- Automating code and notebook validation through GitHub Actions.
 
 ## Technology Stack
 
@@ -24,42 +24,41 @@ The pipeline focuses on:
 | PySpark | Distributed data transformations |
 | Apache Spark | Data processing engine |
 | Parquet | Columnar data storage |
-| Pandas | Initial exploration and data parsing |
-| Jupyter / DataSpell | Development environment |
+| Pandas | Initial exploration and fixed-width data parsing |
+| Jupyter Notebook / DataSpell | Development environment |
 | Git & GitHub | Version control and collaboration |
 | GitHub Actions | Continuous integration and automated validation |
 
 ## Architecture
 
 ```text
-              EPA Raw Dataset
-                     |
-                     v
-              BRONZE LAYER
-          Source-faithful Parquet
-                     |
-                     v
-              SILVER LAYER
-          Schema enforcement
-          Data type conversion
-          Data validation
-                     |
-                     v
-               GOLD LAYER
-                     |
-          +----------+----------+
-          |          |          |
-          v          v          v
-       Daily      Annual      State
-       PM2.5      Station     PM2.5
-       Summary    Summary     Summary
+                  EPA Raw Dataset
+                         |
+                         v
+                  BRONZE LAYER
+              Source-faithful Parquet
+                         |
+                         v
+                  SILVER LAYER
+              Schema enforcement
+              Data type conversion
+              Data validation
+                         |
+                         v
+                   GOLD LAYER
+                         |
+              +----------+----------+
+              |          |          |
+              v          v          v
+           Daily      Annual      State
+           PM2.5      Station     PM2.5
+           Summary    Summary     Summary
 
 
-              GITHUB ACTIONS
-                     |
-              Code Validation
-              Notebook Checks
-              Automated Tests
+                 GITHUB ACTIONS
+                        |
+                 Code Validation
+                 Notebook Validation
 ```
 
 ## Data Pipeline
@@ -75,7 +74,9 @@ Key implementation decisions:
 - Preserved identifiers, including leading zeros.
 - Avoided applying analytical transformations at the ingestion stage.
 
-**Output:** `data/bronze/epa/pm25_hourly_2024/`
+**Output:**
+
+`data/bronze/epa/pm25_hourly_2024/`
 
 ### 2. Silver Layer
 
@@ -91,82 +92,86 @@ Operations performed:
 - Examined missing values and unusual measurements.
 - Preserved negative and unusually high measurements instead of deleting them without sufficient justification.
 
-**Output:** `data/silver/epa/pm25_hourly_2024/`
+**Output:**
+
+`data/silver/epa/pm25_hourly_2024/`
 
 ### 3. Gold Layer
 
 The Gold layer contains three analytical datasets.
 
-**A. Daily PM2.5 Summary**
+#### A. Daily PM2.5 Summary
 
 Aggregates observations by monitoring station, POC and local date.
 
 Metrics:
+
 - Average PM2.5
 - Minimum PM2.5
 - Maximum PM2.5
 - Number of observations
 
-Output: `data/gold/epa/daily_pm25/`
+**Output:** `data/gold/epa/daily_pm25/`
 
-Records: **343,529**
+**Records:** 343,529
 
-**B. Annual Station-Level PM2.5 Summary**
+#### B. Annual Station-Level PM2.5 Summary
 
 Aggregates daily results to produce annual station-level statistics.
 
 Metrics:
+
 - Annual average of daily PM2.5 averages
 - Annual minimum and maximum PM2.5
 - Number of days with observations
 - Total observations
 
-Output: `data/gold/epa/station_annual_pm25/`
+**Output:** `data/gold/epa/station_annual_pm25/`
 
-Records: **1,025**
+**Records:** 1,025
 
 *Note: The annual average is calculated from daily averages, giving each observed day equal weight. It is not an hourly-observation-weighted annual average.*
 
-**C. State-Level PM2.5 Summary**
+#### C. State-Level PM2.5 Summary
 
 Aggregates observations geographically to calculate state-level PM2.5 statistics.
 
 Metrics:
+
 - Observation-weighted average PM2.5
 - Minimum and maximum PM2.5
 - Total observations
-- Number of monitoring stations
+- Number of monitoring sites
 
-Output: `data/gold/epa/state_pm25/`
+**Output:** `data/gold/epa/state_pm25/`
 
-Records: **53**
+**Records:** 53 geographic categories, including Country Of Mexico.
 
 *Note: Geographic summaries are descriptive. Differences in station coverage and observation availability mean they should not be interpreted as definitive population exposure rankings.*
 
 ## Continuous Integration — GitHub Actions
 
-GitHub Actions is being added to automate project validation whenever code is pushed or a pull request is opened.
+GitHub Actions is used to automate lightweight project validation whenever code is pushed or a pull request is opened.
 
-The planned CI workflow includes:
+The CI workflow performs:
 
-- Setting up the Python environment.
-- Installing project dependencies.
-- Checking Python code for syntax errors.
-- Validating Jupyter notebook structure.
-- Running lightweight automated tests.
+- Python environment setup.
+- Installation of notebook validation dependencies.
+- Python syntax compilation for Python files in the notebooks directory.
+- Jupyter notebook parsing and schema validation using `nbformat`.
 
-The workflow is designed to validate code without downloading or processing the full 8.1-million-row dataset on every push.
+The workflow does not execute notebook cells or run the full Spark pipeline. This keeps CI lightweight and avoids downloading or processing millions of records on every push.
 
 ## Dataset Information
 
 | Attribute | Value |
 |---|---|
-| Data source | US EPA |
+| Data source | US Environmental Protection Agency (EPA) |
 | Parameter | PM2.5 |
 | Parameter code | 88101 |
 | Reporting year | 2024 |
 | Raw records processed | 8,139,551 |
-| Monitoring stations | 925 |
+| Unique monitoring sites | 925 |
 | Measurement unit | µg/m³ |
 
 ## Data Quality and Validation
@@ -200,10 +205,16 @@ air-quality-lakehouse/
 ├── data/
 │   ├── raw/
 │   │   └── epa/
+│   │       └── hourly_88101_2024.csv
+│   │
 │   ├── bronze/
 │   │   └── epa/
+│   │       └── pm25_hourly_2024/
+│   │
 │   ├── silver/
 │   │   └── epa/
+│   │       └── pm25_hourly_2024/
+│   │
 │   └── gold/
 │       └── epa/
 │           ├── daily_pm25/
@@ -219,6 +230,8 @@ air-quality-lakehouse/
 └── README.md
 ```
 
+*Note: Data directories are excluded from version control and must be populated locally.*
+
 ## Running the Project
 
 ### Prerequisites
@@ -231,11 +244,35 @@ air-quality-lakehouse/
 
 ### Installation
 
+Create and activate a Python virtual environment:
+
+```bash
+python -m venv env
+```
+
+Windows PowerShell:
+
+```powershell
+.\env\Scripts\Activate.ps1
+```
+
+Install dependencies:
+
 ```bash
 pip install pyspark pandas jupyter
 ```
 
 Ensure Java is installed and available through `JAVA_HOME`.
+
+### Dataset Setup
+
+Place the EPA hourly PM2.5 CSV dataset in:
+
+```text
+data/raw/epa/hourly_88101_2024.csv
+```
+
+The raw dataset is not included in the Git repository because of its size.
 
 ### Execution Order
 
@@ -245,21 +282,19 @@ Run the notebooks in the following order:
 2. `02_silver.ipynb` — apply schema, transformations and validation.
 3. `03_gold.ipynb` — generate analytical datasets and perform Gold-level checks.
 
-The raw EPA dataset must be placed in the expected project directory before execution.
-
 ## Engineering Decisions
 
 - **Explicit schema over automatic inference:** Prevents incorrect conversion of identifiers and time fields.
 - **Parquet storage:** Provides a columnar format suitable for analytical workloads.
 - **Layered architecture:** Separates ingestion, standardisation and analytical transformations.
 - **Preservation of unusual observations:** Avoids introducing unsupported assumptions into environmental data.
-- **Observation counts:** Retains information about daily data completeness.
+- **Observation counts:** Retains information about daily data completeness instead of assuming every station reports a full 24 observations.
 - **Weighted geographic aggregation:** Uses observation counts when calculating state-level averages.
 - **Automated validation:** GitHub Actions provides a repeatable way to validate code changes.
 
 ## Future Work
 
-- **NOAA weather data integration:** Connect EPA monitoring stations with NOAA station metadata using geographic proximity and station identifiers where applicable.
+- **NOAA weather data integration:** Connect EPA monitoring sites with NOAA station metadata using geographic proximity and station identifiers where applicable.
 - **Weather enrichment:** Incorporate relevant NOAA weather observations to investigate relationships between weather conditions and PM2.5 measurements.
 - **Cloud deployment:** Explore deploying the lakehouse pipeline on a cloud data platform.
 - **Pipeline orchestration:** Introduce workflow orchestration for scheduled and repeatable ingestion and transformation.
@@ -271,9 +306,10 @@ The raw EPA dataset must be placed in the expected project directory before exec
 - Actual NOAA weather observations are not integrated.
 - The Gold datasets are analytical summaries, not population-weighted exposure estimates.
 - The project does not currently implement scheduled production ingestion.
+- GitHub Actions validates code syntax and notebook structure but does not execute the Spark pipeline.
 
 ## Outcome
 
 The project processes **over 8.1 million EPA observations** through a Bronze–Silver–Gold lakehouse pipeline and produces three analytical datasets at daily, station-year and geographic levels.
 
-It demonstrates practical data engineering concepts including ingestion, schema management, large-scale transformations, columnar storage, aggregation, data quality validation and continuous integration.
+It demonstrates practical data engineering concepts including large-scale data ingestion, schema management, distributed transformations, columnar storage, analytical aggregation, data quality validation and continuous integration.

@@ -36,7 +36,8 @@ jobs:
           files = list(pathlib.Path('notebooks').glob('*.ipynb'))
 
           for file in files:
-              nbformat.read(file, as_version=4)
+              notebook = nbformat.read(file, as_version=4)
+              nbformat.validate(notebook)
 
           print(f'Validated {len(files)} notebooks')
           "
